@@ -2,32 +2,25 @@ name: CI
 
 on:
   push:
-    branches:
-    - master
+    branches: [maintenance/v11]
   pull_request:
-    branches:
-      - master
+    branches: [maintenance/v11]
+
+permissions:
+  contents: read
+
 jobs:
   build:
-    strategy:
-      fail-fast: false
-    runs-on: windows-2022
+    runs-on: ubuntu-24.04
     steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    - name: Build and Test
-      run: ./Build.ps1
-      shell: pwsh
-    - name: Push to MyGet
-      env:
-        NUGET_URL: https://www.myget.org/F/automapperdev/api/v3/index.json
-        NUGET_API_KEY: ${{ secrets.MYGET_CI_API_KEY }}
-      run: ./Push.ps1
-      shell: pwsh
-    - name: Artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: artifacts
-        path: artifacts/**/*
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: 核对 SDK 并运行源码回归
+        run: |
+          test "$(dotnet --version)" = 10.0.405
+          dotnet build maintenance/Check.csproj -c Release -p:GeneratePackageOnBuild=false
+          dotnet maintenance/bin/Release/net10.0/Check.dll
